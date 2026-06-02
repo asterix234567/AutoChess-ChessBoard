@@ -9,6 +9,11 @@
 #include <esp_now.h>
 #include <WiFi.h>
 
+
+//schau dir vorne hinten an die scheinen unterschiedlich viele stepps zu haben und diagonal funktuniert noch nicht richtig
+
+
+
 using namespace std;
 
 ChessBoard board;
@@ -47,7 +52,7 @@ void setup() {
 
   driver1.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
   driver1.I_scale_analog(false); // Use internal voltage reference
-  driver1.rms_current(800);      // Set driver current 800mA
+  driver1.rms_current(300);      // Set driver current 800mA
   driver1.toff(5);               // Enable driver in software
   driver1.microsteps(16);          // Set microsteps to 1/16th
   driver1.en_spreadCycle(false); // StealthChop aktivieren
@@ -63,7 +68,7 @@ void setup() {
 
   driver2.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
   driver2.I_scale_analog(false); // Use internal voltage reference
-  driver2.rms_current(800);      // Set driver current 800mA
+  driver2.rms_current(300);      // Set driver current 800mA
   driver2.toff(5);               // Enable driver in software
   driver2.microsteps(16);          // Set microsteps to 1/16th
   
@@ -106,6 +111,10 @@ void setup() {
   //test();
   board.initializeBoard();
   board.printBoard();
+  for (size_t i = 0; i < 100; i++)
+  {
+    test(); // test in alle richtung digonal und gerade bewegungen
+  }
   kalibrieren(); // Start bei stelle x = 8 y = 0
 
   Serial.println("✅✅setup abgeschlossen\n\n");
@@ -115,7 +124,7 @@ POSITION string_to_position(string input){
     POSITION output = {.x = 161, .y = 161};
 
     if (input.length() < 2) {
-        Serial.printf("‼️ ungueltige Eingabe");
+        Serial.printf("‼️ ungueltige Eingabe (Zu lange: %s)\n", input);
         return output;
     }
 
@@ -128,21 +137,21 @@ POSITION string_to_position(string input){
     if(input[0] == 'g') output.x = 6;
     if(input[0] == 'h') output.x = 7;
 
-    if(input[1] == '1') output.y = 0;
-    if(input[1] == '2') output.y = 1;
-    if(input[1] == '3') output.y = 2;
-    if(input[1] == '4') output.y = 3;
-    if(input[1] == '5') output.y = 4;
-    if(input[1] == '6') output.y = 5;
-    if(input[1] == '7') output.y = 6;
-    if(input[1] == '8') output.y = 7;
+    if(input[1] == '1') output.y = 1;
+    if(input[1] == '2') output.y = 2;
+    if(input[1] == '3') output.y = 3;
+    if(input[1] == '4') output.y = 4;
+    if(input[1] == '5') output.y = 5;
+    if(input[1] == '6') output.y = 6;
+    if(input[1] == '7') output.y = 7;
+    if(input[1] == '8') output.y = 8;
 
     if(output.x == 161 || output.y == 161){
-        Serial.printf("‼️ ungueltige Eingabe");
+        Serial.printf("‼️ ungueltige Eingabe (zu kurz oder nicht richtig verarbeitet)\n");
         return output;
     }
 
-    Serial.printf("ℹ️ String verarbeitet zu (%d/%d)", output.x, output.y);
+    Serial.printf("ℹ️ String verarbeitet zu (%d/%d)\n", output.x, output.y);
 
     return output;
 }
@@ -153,18 +162,21 @@ typedef struct{
 } STRING_POSITION;
 
 STRING_POSITION get_chess_input(){
-    Serial.print("Enter the start position : ");
-    while(Serial.available() <= 0){
-        delay(10);
-    }
-    String start_string_arduino = Serial.readStringUntil('\n');
+    String start_string_arduino = "";
+    String end_string_arduino = "";
 
-    while(Serial.available() <= 0){
-        delay(10);
+    Serial.print("Enter the start position : ");
+    while(!Serial.available()){
+        delay(1000);
     }
+    start_string_arduino = Serial.readStringUntil('\n');
     delay(400);
+
     Serial.print("\nEnter the end position : ");
-    String end_string_arduino = Serial.readStringUntil('\n');
+    while(!Serial.available()){
+        delay(1000);
+    }
+    end_string_arduino = Serial.readStringUntil('\n');
     Serial.printf("\n");
     
     start_string_arduino.trim();
@@ -190,10 +202,9 @@ POSITION spielzug(POSITION nowposition, POSITION figurposition, POSITION figurgo
 }
 
 void loop(){
-
     STRING_POSITION string_position = get_chess_input();
 
-    while(string_to_position(string_position.start).x == 161 || string_to_position(string_position.start).y || string_to_position(string_position.end).x == 161 || string_to_position(string_position.end).y){
+    while(string_position.start[0] < 'a' || string_position.start[0] > 'h' || string_position.start[1] < '1' || string_position.start[1] > '8'){
         string_position = get_chess_input();
     }
 
@@ -209,7 +220,8 @@ void loop(){
     goaldestination_figur = string_to_position(string_position.end);
 
     //0=valid move 1=KÖNIG WÜRDE HIER STERBEN 2=BEWEGUNG IST NICHT MÖGLICH  3=könig ist schach  4=valid move and piece at end destination died
-    if(spielzug_status.spielzug_rueckmeldung == 0){// 5=könig im schach und piece at end destination died
+    // 5=könig im schach und piece at end destination died
+    if(spielzug_status.spielzug_rueckmeldung == 0){
         Serial.printf("\n➡️  Funktunierender Zug\n");
 
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);

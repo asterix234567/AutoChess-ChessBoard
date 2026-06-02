@@ -132,17 +132,6 @@ void rechts(){
   Serial.printf("✅ rechts fahren hat funktuniert\n");
 }
 
-void test(){
-  vorne();
-  vorne();
-  hinten();
-  hinten();
-  links();
-  links();
-  rechts();
-  rechts();
-}
-
 void lhd(){
   stepper1d(gu_ptr);
   Serial.printf("✅ Links hinten diagonal\n");
@@ -186,6 +175,17 @@ void hinten_halb(){
   xTaskCreatePinnedToCore(stepper1,"Task Rechts",2048,iu_ptr,1,NULL,1);
   xTaskCreatePinnedToCore(stepper2,"Task Links",2048,gu_ptr,1,NULL,1);
   Serial.printf("✅ Hinten halb\n");
+}
+
+void test(){
+  vorne();
+  hinten();
+  links();
+  rechts();
+  lhd();
+  rhd();
+  lvd();
+  rvd();
 }
 
 void rechne_weg(POSITION start, POSITION ziel){
