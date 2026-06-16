@@ -6,8 +6,14 @@
 
 using namespace std;
 
+typedef struct 
+{
+    string name;
+    string color;
+} figur;
+
 struct SPIELZUG_STATUS {
-    vector<vector<string>> schachbrett;
+    vector<vector<figur>> schachbrett;
     int spielzug_rueckmeldung;
 };
 
@@ -30,7 +36,7 @@ public:
 
     bool isKingInCheck(string color);
 
-    vector<vector<string>> build_register(vector<vector<ChessPiece*>> board);
+    vector<vector<figur>> build_register(vector<vector<ChessPiece*>> board);
 
     bool deathfigur(vector<vector<ChessPiece*>> board, ChessPiece* dest);
 
@@ -38,4 +44,5 @@ public:
 
     int movePiece(string start, string end);
 };
+
 #endif

@@ -175,18 +175,21 @@ bool ChessBoard::isKingInCheck(string color) {
     return false;
 }
 
-vector<vector<string>> ChessBoard::build_register(vector<vector<ChessPiece*>> board){
-    vector<vector<string>> schachbret(8, vector<string>(8, "n"));
+vector<vector<figur>> ChessBoard::build_register(vector<vector<ChessPiece*>> board){
+
+    figur leer = {"n", "n"};
+    
+    vector<vector<figur>> schachbret(8, vector<figur>(8, leer));
 
     for (size_t i = 0; i < 8; i++)
     {
         for (size_t t = 0; t < 8; t++)
         {
             if(board[i][t] != nullptr){
-                schachbret[i][t] = (*board[i][t]).name;
+                schachbret[i][t].name = (*board[i][t]).name;
+                schachbret[1][t].color = (*board[i][t]).color;
             }
         }
-        
     }
     reverse(schachbret.begin(), schachbret.end());
     

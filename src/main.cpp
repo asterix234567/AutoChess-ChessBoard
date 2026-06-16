@@ -9,10 +9,7 @@
 #include <esp_now.h>
 #include <WiFi.h>
 
-
 //schau dir vorne hinten an die scheinen unterschiedlich viele stepps zu haben und diagonal funktuniert noch nicht richtig
-
-
 
 using namespace std;
 
@@ -52,7 +49,7 @@ void setup() {
 
   driver1.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
   driver1.I_scale_analog(false); // Use internal voltage reference
-  driver1.rms_current(300);      // Set driver current 800mA
+  driver1.rms_current(600);      // Set driver current 800mA
   driver1.toff(5);               // Enable driver in software
   driver1.microsteps(16);          // Set microsteps to 1/16th
   driver1.en_spreadCycle(false); // StealthChop aktivieren
@@ -68,7 +65,7 @@ void setup() {
 
   driver2.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
   driver2.I_scale_analog(false); // Use internal voltage reference
-  driver2.rms_current(300);      // Set driver current 800mA
+  driver2.rms_current(600);      // Set driver current 800mA
   driver2.toff(5);               // Enable driver in software
   driver2.microsteps(16);          // Set microsteps to 1/16th
   
@@ -111,10 +108,9 @@ void setup() {
   //test();
   board.initializeBoard();
   board.printBoard();
-  for (size_t i = 0; i < 100; i++)
-  {
-    test(); // test in alle richtung digonal und gerade bewegungen
-  }
+  //  test(); // test in alle richtung digonal und gerade bewegungen
+
+  
   kalibrieren(); // Start bei stelle x = 8 y = 0
 
   Serial.println("✅✅setup abgeschlossen\n\n");
@@ -212,7 +208,7 @@ void loop(){
     Serial.printf("ℹ️  Gehe von %s zu %s", string_position.start, string_position.end);
 
     int status = board.movePiece(string_position.start, string_position.end);
-    vector<vector<string>> schachbrett = board.build_register(board.getBoard());
+    vector<vector<figur>> schachbrett = board.build_register(board.getBoard());
     board.printBoard();
     SPIELZUG_STATUS spielzug_status = {.schachbrett = schachbrett, .spielzug_rueckmeldung = status};
 
@@ -240,13 +236,19 @@ void loop(){
     else if(spielzug_status.spielzug_rueckmeldung == 4){
         Serial.printf("\n➡️  Funktunierender Zug und Figur getötet\n");
 
-        nowposition = death(nowposition, goaldestination_figur);
+        string color = spielzug_status.schachbrett[position_figur.y-1][position_figur.x].color;
+        string name = spielzug_status.schachbrett[position_figur.y-1][position_figur.x].name;
+
+        nowposition = death(nowposition, goaldestination_figur, color, name);
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);
     }
     else if(spielzug_status.spielzug_rueckmeldung == 5){
         Serial.printf("\n➡️  Funktunierender Zug, König im Schach und Figur getötet\n");
 
-        nowposition = death(nowposition, goaldestination_figur);
+        string color = spielzug_status.schachbrett[position_figur.y-1][position_figur.x].color;
+        string name = spielzug_status.schachbrett[position_figur.y-1][position_figur.x].name;
+
+        nowposition = death(nowposition, goaldestination_figur, color, name);
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);
     }
 

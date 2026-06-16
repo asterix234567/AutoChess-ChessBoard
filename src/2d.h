@@ -34,8 +34,7 @@ typedef struct{
 void rechne_weg(POSITION start, POSITION ziel);
 void kalibrieren(); // Start bei stelle x = 8 y = 0
 void electromotor(bool on);
-POSITION death(POSITION start,POSITION deatfigur);
+POSITION death(POSITION start,POSITION deatfigur, std::string color, std::string name);
 
 void test();
-
 #endif
