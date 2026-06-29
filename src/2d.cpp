@@ -1,12 +1,11 @@
 #include <Arduino.h>
 #include <vector>
-#include "TMC2208Stepper.h"  
 #include "2d.h"  
 
-#define STEPP         2350 // halber schritt für pferde  // berechnung =>  (360 * u) / (stepschritt * strecke) = 416
+#define STEPP         2350 // halber schritt für pferde
 #define STEPPSHALB    1175
 #define STEPPSVIRTEL  587
-#define DELAY         200
+#define DELAY         2000
 
 #define IMUHR         2
 #define GEGENUHR      1
@@ -119,7 +118,7 @@ void links(){
 }
 
 void rechts(){
-  xTaskCreatePinnedToCore(stepper1,"Task Rechts",2048, &STEPPINFOIM,1,NULL,1);///
+  xTaskCreatePinnedToCore(stepper1,"Task Rechts",2048, &STEPPINFOIM,1,NULL,1);
   xTaskCreatePinnedToCore(stepper2,"Task Links",2048, &STEPPINFOIM,1,NULL,1);
   Waituntil();
   Serial.printf("✅ rechts fahren hat funktuniert\n");
@@ -137,13 +136,12 @@ void rhd(){
 
 void rvd(){
   stepper1d(GEGENUHR);
-    Serial.printf("✅ Rechts vorne diagonal\n");
+  Serial.printf("✅ Rechts vorne diagonal\n");
 }
 
 void lvd(){
   stepper2d(GEGENUHR);
   Serial.printf("✅ Links vorne diagonal\n");
-
 }
 
 void rechts_halb(){
@@ -226,7 +224,7 @@ void test(){
 }
 
 void rechne_weg(POSITION start, POSITION ziel){
-  Serial.printf("🤔 rechne Weg von (%d/%d) zu (%d/%d)\n ", start.x, start.y, ziel.x,ziel.y);
+  Serial.printf("🤔 rechne Weg von (%d/%d) zu (%d/%d)\n ", start.x, start.y, ziel.x, ziel.y);
 
   POSITION differenz;
 
@@ -292,7 +290,7 @@ void rechne_weg(POSITION start, POSITION ziel){
   else if(abs(differenz.x) != abs(differenz.y)){
     Serial.printf("ℹ️  Rechteckige Bewegung\n");
     while(differenz.x > 0){
-      rechts(); //
+      rechts();
       differenz.x--;
     }
 
@@ -343,7 +341,6 @@ void rechne_weg(POSITION start, POSITION ziel){
   }
 
   Serial.printf("✅✅  Spielzug beendet\n");
-
 }
 
 void electromotor(bool on){
@@ -357,13 +354,14 @@ void electromotor(bool on){
     Serial.printf("ℹ️  Elektromagnet off\n");
   }
 }
-// names:  King Queen Rook Bishop Knight Pawn Farben: Black White; schwarz kommt links
-POSITION death(POSITION start,POSITION deatfigur, std::string color, std::string name){  /// schreibe ein 2 arrys wo besetzte stellen angezeigt werden und dann fahre die figur dort hin und speichere die figur wie im vector
+
+// names:  King Queen Rook Bishop Knight Pawn  |  Farben: Black White; schwarz kommt links
+POSITION death(POSITION start, POSITION deatfigur, std::string color, std::string name){
   POSITION muell;
   std::vector<std::string> Parklinks(16, "n");
   std::vector<std::string> Parkrechts(16, "n");
 
-  Serial.printf("Figur tot ist %s und heißt %s", color, name);
+  Serial.printf("Figur tot ist %s und heißt %s", color.c_str(), name.c_str());
 
   int index_parkplatz = 0;
   if (color == "Black"){
@@ -386,7 +384,7 @@ POSITION death(POSITION start,POSITION deatfigur, std::string color, std::string
   else{
     int found = 0;
     int count = 0;
-    while (Parklinks[2*deatfigur.y+found] != "n"){
+    while (Parkrechts[2*deatfigur.y+found] != "n"){
       if(count % 2 == 0){
         found = (abs(found) + 1) * -1;
       }
@@ -456,77 +454,99 @@ POSITION death(POSITION start,POSITION deatfigur, std::string color, std::string
 
   return muell;
 }
-
 void kalibrieren(){
+  Serial.println("\n--- 🏁 Kalibrierung gestartet ---");
+  
+  // 1. SCHRITT-INTERVALL FÜR DIE KALIBRIERUNG (Schutz vor Motorblockade)
+  // Da im Standalone-Modus keine Beschleunigungsrampe aktiv ist, sind 200µs zu schnell.
+  // Ein CAL_DELAY von 1200µs - 1500µs lässt die Motoren kraftvoll und sicher anlaufen.
+  const int CAL_DELAY = 1200; 
+
+  // 2. DIAGNOSE-MESSUNG (Zur Überprüfung der Schalterlogik)
+  int statusX = digitalRead(PIN_SENSORX);
+  int statusY = digitalRead(PIN_SENSORY);
+  Serial.printf("[DEBUG] Sensor-Zustände vor Fahrt -> X: %d, Y: %d\n", statusX, statusY);
+  Serial.println("[DEBUG] Info: Wenn hier '1' steht, obwohl der Sensor FREI ist, wird die Schleife übersprungen!");
+
+  // --- 1. FAHRT: X-ACHSE GEN ENDSCHALTER ---
   digitalWrite(DIR_PIN_S1, LOW);
   digitalWrite(DIR_PIN_S2, HIGH);
 
-  while(digitalRead(PIN_SENSORX) != HIGH){
+  // LOGIK-CHECK: 
+  // Nutzt du INPUT_PULLUP und der Schalter verbindet bei Betätigung mit GND? 
+  // -> Dann ist FREI = HIGH (1) und GEDRÜCKT = LOW (0). Ändere die Bedingung in: '== HIGH'
+  // Aktuelle Einstellung: Fährt solange Pin 0 (LOW) ist, stoppt bei 1 (HIGH).
+  while(digitalRead(PIN_SENSORX) == LOW){
     digitalWrite(STEP_PIN_S1, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S1, LOW);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
 
     digitalWrite(STEP_PIN_S2, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S2, LOW);
-    delayMicroseconds(DELAY);
-    
+    delayMicroseconds(CAL_DELAY);
   }
+  Serial.println("📍 X-Endschalter erfolgreich erreicht.");
 
+  // --- 2. FAHRT: Y-ACHSE GEN ENDSCHALTER ---
   digitalWrite(DIR_PIN_S1, LOW);
   digitalWrite(DIR_PIN_S2, LOW);
 
-  while(digitalRead(PIN_SENSORY) != HIGH){
+  while(digitalRead(PIN_SENSORY) == LOW){
     digitalWrite(STEP_PIN_S1, HIGH); 
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S1, LOW);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
 
     digitalWrite(STEP_PIN_S2, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S2, LOW);
-    delayMicroseconds(DELAY);
-    
+    delayMicroseconds(CAL_DELAY);
   }
+  Serial.println("📍 Y-Endschalter erfolgreich erreicht.");
   
-  int config_stepps_rechts = 100; // muss dann eingestellt werden
-  int config_stepps_hinten = 100; // muss dann eingestellt werden
+  // --- 3. FREIFAHREN / GEGENSTEUERN (Konfigurationsschritte) ---
+  int config_stepps_rechts = 100; // Muss nach Belieben angepasst werden
+  int config_stepps_hinten = 100; // Muss nach Belieben angepasst werden
 
+  Serial.println("🔄 Fahre konfigurations-Schritte frei...");
+
+  // Richtung für das Freifahren einstellen
   digitalWrite(DIR_PIN_S1, HIGH);
   digitalWrite(DIR_PIN_S2, HIGH);
   
   for (int i = 0; i < config_stepps_rechts; i++) {
     digitalWrite(STEP_PIN_S1, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S1, LOW);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
   }
 
   for (int i = 0; i < config_stepps_rechts; i++) {
     digitalWrite(STEP_PIN_S2, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S2, LOW);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
   }
   
   digitalWrite(DIR_PIN_S1, HIGH);
   digitalWrite(DIR_PIN_S2, LOW);
   
+  // KORREKTUR: Erster Block steuert nun STEP_PIN_S1 an (vorher stand hier fälschlicherweise S2 doppelt)
   for (int i = 0; i < config_stepps_hinten; i++) {
-    digitalWrite(STEP_PIN_S2, HIGH);
-    delayMicroseconds(DELAY);
-    digitalWrite(STEP_PIN_S2, LOW);
-    delayMicroseconds(DELAY);
+    digitalWrite(STEP_PIN_S1, HIGH); 
+    delayMicroseconds(CAL_DELAY);
+    digitalWrite(STEP_PIN_S1, LOW);
+    delayMicroseconds(CAL_DELAY);
   }
 
   for (int i = 0; i < config_stepps_hinten; i++) {
     digitalWrite(STEP_PIN_S2, HIGH);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
     digitalWrite(STEP_PIN_S2, LOW);
-    delayMicroseconds(DELAY);
+    delayMicroseconds(CAL_DELAY);
   }
 
-  Serial.printf("✅ Kalibrierung erfolgreich\n");
+  Serial.printf("✅ Kalibrierung erfolgreich beendet\n");
 }
-

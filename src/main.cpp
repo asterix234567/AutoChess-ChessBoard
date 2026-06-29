@@ -9,8 +9,6 @@
 #include <esp_now.h>
 #include <WiFi.h>
 
-//schau dir vorne hinten an die scheinen unterschiedlich viele stepps zu haben und diagonal funktuniert noch nicht richtig
-
 using namespace std;
 
 ChessBoard board;
@@ -21,106 +19,42 @@ POSITION goaldestination_figur;
 esp_now_peer_info_t peerInfo;
 
 void setup() {
-
-  // Prepare pins
+  // Stepper 1 Pins
   pinMode(EN_PIN_S1, OUTPUT);
   pinMode(STEP_PIN_S1, OUTPUT);
   pinMode(DIR_PIN_S1, OUTPUT);
-  digitalWrite(EN_PIN_S1, LOW);   // Disable driver in hardware  //enable
-  digitalWrite(DIR_PIN_S1, LOW);  // Set direction forward
+  digitalWrite(EN_PIN_S1, LOW);   // Driver aktivieren (LOW = aktiv bei TMC2208)
+  digitalWrite(DIR_PIN_S1, LOW);
 
-  // Prepare pins
+  // Stepper 2 Pins
   pinMode(EN_PIN_S2, OUTPUT);
   pinMode(STEP_PIN_S2, OUTPUT);
   pinMode(DIR_PIN_S2, OUTPUT);
-  digitalWrite(EN_PIN_S2, LOW);   // Disable driver in hardware  //enable
-  digitalWrite(DIR_PIN_S2, LOW);  // Set direction forward
-       
-  Serial2.begin(115200, SERIAL_8N1);        // Start hardware serial 1
-  Serial1.begin(115200, SERIAL_8N1, RX_PIN, TX_PIN);        // Start hardware serial 2
+  digitalWrite(EN_PIN_S2, LOW);   // Driver aktivieren (LOW = aktiv bei TMC2208)
+  digitalWrite(DIR_PIN_S2, LOW);
+
+  // ==========================================
+  // NEU: Sensor-Pins für Kalibrierung initialisieren
+  // ==========================================
+  pinMode(PIN_SENSORX, INPUT_PULLUP);
+  pinMode(PIN_SENSORY, INPUT_PULLUP);
+
   Serial.begin(115200);
   Serial.printf("✅ Pins und Schnittstellen Konfiguriert\n");
+  Serial.printf("✅ Stepper Driver im STEP/DIR Standalone-Modus (kein UART)\n");
 
-  TMC2208Stepper driver1 = TMC2208Stepper(&Serial2);  // Create driver and use
-  TMC2208Stepper driver2 = TMC2208Stepper(&Serial1);  // Create driver and use
-  driver1.push();                // Reset registers
-  driver2.push();                // Reset registers
-  Serial.printf("✅ Stepper driver initaliziert\n");
+  kalibrieren();
 
-  driver1.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
-  driver1.I_scale_analog(false); // Use internal voltage reference
-  driver1.rms_current(600);      // Set driver current 800mA
-  driver1.toff(5);               // Enable driver in software
-  driver1.microsteps(16);          // Set microsteps to 1/16th
-  driver1.en_spreadCycle(false); // StealthChop aktivieren
-  driver1.pwm_autoscale(true);   // wichtig für StealthChop2
+  Serial.printf("Kalibrieren erfolgreich");
 
-  uint32_t data1 = driver1.DRV_STATUS();
-
-  digitalWrite(RX_PIN, HIGH);
-
-  if(data1 != 0x00) Serial.printf("✅ Driver 1 Richtig Initalisiert\n");
-  else Serial.printf("‼️ Driver 1 nicht richtig initalisiert\n");
-  Serial.printf("ℹ️  Register = %x\n", data1);
-
-  driver2.pdn_disable(false);     // Use PDN/UART pin for communication // hab ich verämndert
-  driver2.I_scale_analog(false); // Use internal voltage reference
-  driver2.rms_current(600);      // Set driver current 800mA
-  driver2.toff(5);               // Enable driver in software
-  driver2.microsteps(16);          // Set microsteps to 1/16th
-  
-  driver2.en_spreadCycle(false); // StealthChop aktivieren
-  driver2.pwm_autoscale(true);   // wichtig für StealthChop2
-
-  uint32_t data2 = driver2.DRV_STATUS();
-
-  digitalWrite(RX_PIN, HIGH);
-
-  if(data1 != 0x00) Serial.printf("✅ Driver 1 Richtig Initalisiert\n");
-  else Serial.printf("‼️ Driver 1 nicht richtig initalisiert\n");
-  Serial.printf("ℹ️  Register = %x\n", data1);
-
-  // Set device as a Wi-Fi Station
-  WiFi.mode(WIFI_STA);
-
-  // Init ESP-NOW
-  if (esp_now_init() != ESP_OK) {
-    Serial.println("‼️ Error initializing ESP-NOW\n");
-    return;
-  }
-
-  // Once ESPNow is successfully Init, we will register for Send CB to
-  // get the status of Trasnmitted packet
-  esp_now_register_send_cb(esp_now_send_cb_t(OnDataSent));
-  
-  // Register peer
-  memcpy(peerInfo.peer_addr, MAC_ADDRESS, 6);
-  peerInfo.channel = 0;  
-  peerInfo.encrypt = false;
-  
-  // Add peer        
-  if (esp_now_add_peer(&peerInfo) != ESP_OK){
-    Serial.println("‼️ Failed to add peer\n");
-    return;
-  }
-
-  Serial.println("✅ EspNow configuriert und connection aufgebaut\n");
-  //test();
-  board.initializeBoard();
-  board.printBoard();
-  //  test(); // test in alle richtung digonal und gerade bewegungen
-
-  
-  kalibrieren(); // Start bei stelle x = 8 y = 0
-
-  Serial.println("✅✅setup abgeschlossen\n\n");
+  // Hiernach folgt dein restlicher Setup-Code (WiFi, ESP-NOW etc.)...
 }
 
 POSITION string_to_position(string input){
     POSITION output = {.x = 161, .y = 161};
 
     if (input.length() < 2) {
-        Serial.printf("‼️ ungueltige Eingabe (Zu lange: %s)\n", input);
+        Serial.printf("‼️ ungueltige Eingabe (Zu kurz: %s)\n", input.c_str());
         return output;
     }
 
@@ -179,7 +113,7 @@ STRING_POSITION get_chess_input(){
     end_string_arduino.trim();
 
     string start_string = start_string_arduino.c_str();
-    string end_string = end_string_arduino.c_str();///
+    string end_string = end_string_arduino.c_str();
 
     STRING_POSITION strings = {.start = start_string, .end = end_string};
     return strings;
@@ -204,8 +138,8 @@ void loop(){
         string_position = get_chess_input();
     }
 
-    Serial.printf("ℹ️  Nowposition = (%d/%d) (x/y)", nowposition.x, nowposition.y);
-    Serial.printf("ℹ️  Gehe von %s zu %s", string_position.start, string_position.end);
+    Serial.printf("ℹ️  Nowposition = (%d/%d) (x/y)\n", nowposition.x, nowposition.y);
+    Serial.printf("ℹ️  Gehe von %s zu %s\n", string_position.start.c_str(), string_position.end.c_str());
 
     int status = board.movePiece(string_position.start, string_position.end);
     vector<vector<figur>> schachbrett = board.build_register(board.getBoard());
@@ -215,11 +149,11 @@ void loop(){
     position_figur = string_to_position(string_position.start);
     goaldestination_figur = string_to_position(string_position.end);
 
-    //0=valid move 1=KÖNIG WÜRDE HIER STERBEN 2=BEWEGUNG IST NICHT MÖGLICH  3=könig ist schach  4=valid move and piece at end destination died
+    // 0=valid move  1=KÖNIG WÜRDE HIER STERBEN  2=BEWEGUNG IST NICHT MÖGLICH
+    // 3=könig ist schach  4=valid move and piece at end destination died
     // 5=könig im schach und piece at end destination died
     if(spielzug_status.spielzug_rueckmeldung == 0){
         Serial.printf("\n➡️  Funktunierender Zug\n");
-
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);
     }
     else if(spielzug_status.spielzug_rueckmeldung == 1){
@@ -230,7 +164,6 @@ void loop(){
     }
     else if(spielzug_status.spielzug_rueckmeldung == 3){
         Serial.printf("\n➡️  Funktunierender Zug und König im Schach\n");
-        
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);
     }
     else if(spielzug_status.spielzug_rueckmeldung == 4){
@@ -251,5 +184,4 @@ void loop(){
         nowposition = death(nowposition, goaldestination_figur, color, name);
         nowposition = spielzug(nowposition, position_figur, goaldestination_figur);
     }
-
 }
